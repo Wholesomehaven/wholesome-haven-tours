@@ -97,7 +97,7 @@ class PanelErrorBoundary extends Component<
 export function AdminDashboard() {
   const { user, isPending } = useCurrentUserState();
   const [tab, setTab] = useState<Tab>("bookings");
-  const [staff, setStaff] = useState<{ email: string; isAdmin: boolean } | null>(null);
+  const [staff, setStaff] = useState<{ email: string; isAdmin: boolean; calendarReady?: boolean } | null>(null);
   const [staffError, setStaffError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,9 +129,9 @@ export function AdminDashboard() {
             <div className="flex min-w-0 items-center gap-2">
               <a
                 href="/api/mail/google/connect"
-                className="hidden text-xs text-muted underline-offset-4 hover:text-fg hover:underline sm:inline"
+                className={`text-xs underline-offset-4 hover:underline ${staff.calendarReady ? "hidden text-muted hover:text-fg sm:inline" : "font-medium text-[#8a4b32]"}`}
               >
-                Connect calendar
+                {staff.calendarReady ? "Calendar connected" : "Connect Google Calendar"}
               </a>
               <span className="hidden truncate text-xs text-muted sm:inline">{staff.email}</span>
               <UserButton />

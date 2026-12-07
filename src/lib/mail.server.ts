@@ -174,6 +174,19 @@ export async function googleAccessToken(): Promise<string> {
   return json.access_token;
 }
 
+export async function googleHasCalendarScope(): Promise<boolean> {
+  try {
+    const token = await googleAccessToken();
+    const response = await fetch(
+      `https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=${encodeURIComponent(token)}`,
+    );
+    const json = (await response.json()) as { scope?: string };
+    return (json.scope ?? "").includes(CALENDAR_SCOPE);
+  } catch {
+    return false;
+  }
+}
+
 function encodeSubject(subject: string): string {
   if (/^[\x20-\x7e]*$/.test(subject)) return subject;
   return `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`;

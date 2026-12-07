@@ -6,7 +6,8 @@ import { GATE_SESSION_MARKER_COOKIE } from "@/lib/auth/gate-session-marker";
 import { SITE } from "./site";
 import { notifyBookingCreated, notifyBookingRescheduled, notifyBookingStatus } from "./tour-emails";
 import { scheduleHistoryLine } from "./schedule-history";
-import { syncStaffCalendarSafe } from "./staff-calendar.server";
+import { googleHasCalendarScope } from "./mail.server";
+import { backfillStaffCalendar, syncStaffCalendarSafe } from "./staff-calendar.server";
 import {
   addDaysIso,
   facilityDateTime,
@@ -196,7 +197,8 @@ async function staffContext(userId: string) {
   const preview = !process.env.DATABASE_URL?.trim();
   const gate = await hasGateCookie();
   const isAdmin = email === ADMIN_EMAIL || preview || gate;
-  return { email, isAdmin, preview };
+  const calendarReady = isAdmin ? await googleHasCalendarScope() : false;
+  return { email, isAdmin, preview, calendarReady };
 }
 
 async function assertAdmin(userId: string) {
@@ -521,6 +523,7 @@ export const getDashboard = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
+    void backfillStaffCalendar();
     const sql = await getSql();
     const today = todayInFacility();
     const weekEnd = addDaysIso(today, 7);

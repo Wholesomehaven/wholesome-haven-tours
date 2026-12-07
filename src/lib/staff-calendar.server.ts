@@ -2,7 +2,7 @@ import { SITE } from "./site";
 import { tourLocalDateTimes } from "./calendar";
 import { getSql } from "./db";
 import { googleAccessToken } from "./mail.server";
-import { formatLongDate, formatTime } from "./time";
+import { formatLongDate, formatTime, todayInFacility } from "./time";
 
 type StaffTour = {
   id: number;
@@ -20,23 +20,25 @@ type StaffTour = {
 };
 
 function titleFor(booking: StaffTour) {
-  const who = booking.guestName;
-  if (booking.status === "confirmed") return `Private tour — ${who}`;
-  if (booking.status === "pending") return `Tour requested — ${who}`;
+  const loved = booking.residentName ? ` (${booking.residentName})` : "";
+  const who = `${booking.guestName}${loved}`;
+  if (booking.status === "cancelled") return `Tour cancelled — ${who}`;
   if (booking.status === "completed") return `Tour completed — ${who}`;
   if (booking.status === "no_show") return `Tour no-show — ${who}`;
-  return `Tour cancelled — ${who}`;
+  return `Private tour — ${who}`;
 }
 
 function descriptionFor(booking: StaffTour) {
   return [
     `${formatLongDate(booking.tourDate)} at ${formatTime(booking.tourTime)} (${booking.tourMinutes} min).`,
-    `Guest: ${booking.guestName}`,
-    `Email: ${booking.guestEmail}`,
+    `Family: ${booking.guestName}`,
+    `Loved one: ${booking.residentName || "—"}`,
     `Phone: ${booking.guestPhone}`,
-    `Party of ${booking.partySize}${booking.residentName ? ` · Resident: ${booking.residentName}` : ""}`,
+    `Email: ${booking.guestEmail}`,
+    `Party size: ${booking.partySize}`,
     booking.notes ? `Notes: ${booking.notes}` : "",
     `Status: ${booking.status}`,
+    `wholesomeTourId:${booking.id}`,
     `Desk: ${SITE.tourDeskUrl}`,
   ]
     .filter(Boolean)
@@ -75,13 +77,26 @@ async function calendarFetch(path: string, init: RequestInit) {
     },
   });
   const text = await response.text();
-  let json: { id?: string; error?: { message?: string } } = {};
+  let json: { id?: string; items?: Array<{ id?: string; description?: string }>; error?: { message?: string } } = {};
   try {
     json = text ? (JSON.parse(text) as typeof json) : {};
   } catch {
     json = { error: { message: text.slice(0, 200) } };
   }
   return { ok: response.ok, status: response.status, json };
+}
+
+async function findEventId(bookingId: number, known?: string | null) {
+  if (known) return known;
+  const listed = await calendarFetch(
+    `calendars/primary/events?q=${encodeURIComponent(`wholesomeTourId:${bookingId}`)}&singleEvents=true&maxResults=5`,
+    { method: "GET" },
+  );
+  if (!listed.ok) return null;
+  const match = (listed.json.items ?? []).find((item) =>
+    (item.description ?? "").includes(`wholesomeTourId:${bookingId}`),
+  );
+  return match?.id ?? null;
 }
 
 async function saveEventId(bookingId: number, eventId: string | null) {
@@ -94,10 +109,11 @@ async function saveEventId(bookingId: number, eventId: string | null) {
 
 export async function syncStaffCalendar(booking: StaffTour): Promise<void> {
   try {
+    const eventId = await findEventId(booking.id, booking.googleEventId);
     if (booking.status === "cancelled") {
-      if (booking.googleEventId) {
+      if (eventId) {
         const del = await calendarFetch(
-          `calendars/primary/events/${encodeURIComponent(booking.googleEventId)}`,
+          `calendars/primary/events/${encodeURIComponent(eventId)}`,
           { method: "DELETE" },
         );
         if (del.ok || del.status === 404 || del.status === 410) {
@@ -108,12 +124,15 @@ export async function syncStaffCalendar(booking: StaffTour): Promise<void> {
     }
 
     const body = JSON.stringify(eventPayload(booking));
-    if (booking.googleEventId) {
+    if (eventId) {
       const patch = await calendarFetch(
-        `calendars/primary/events/${encodeURIComponent(booking.googleEventId)}`,
+        `calendars/primary/events/${encodeURIComponent(eventId)}`,
         { method: "PATCH", body },
       );
-      if (patch.ok) return;
+      if (patch.ok) {
+        if (eventId !== booking.googleEventId) await saveEventId(booking.id, eventId);
+        return;
+      }
       if (patch.status !== 404 && patch.status !== 410) {
         throw new Error(patch.json.error?.message || `Calendar update failed (${patch.status})`);
       }
@@ -137,4 +156,57 @@ export async function syncStaffCalendarSafe(
 ): Promise<void> {
   const minutes = booking.tourMinutes ?? 45;
   await syncStaffCalendar({ ...booking, tourMinutes: minutes });
+}
+
+/** Add upcoming visits that are not on the admin calendar yet. Safe to call often. */
+export async function backfillStaffCalendar(): Promise<void> {
+  try {
+    await backfillStaffCalendarNow();
+  } catch (err) {
+    console.error("[staff-calendar] backfill", err);
+  }
+}
+
+async function backfillStaffCalendarNow(): Promise<void> {
+  const sql = await getSql();
+  const today = todayInFacility();
+  const settings = await sql<{ tour_minutes: number }>`
+    select tour_minutes from availability_settings where id = 1
+  `;
+  const tourMinutes = settings[0]?.tour_minutes ?? 45;
+  const rows = await sql<{
+    id: number;
+    guest_name: string;
+    guest_email: string;
+    guest_phone: string;
+    party_size: number;
+    resident_name: string | null;
+    notes: string | null;
+    tour_date: string;
+    tour_time: string;
+    status: string;
+    google_event_id: string | null;
+  }>`
+    select id, guest_name, guest_email, guest_phone, party_size, resident_name, notes,
+           tour_date::text as tour_date, tour_time, status, google_event_id
+    from bookings
+    where tour_date >= ${today}
+      and status in ('pending', 'confirmed')
+  `;
+  for (const row of rows) {
+    await syncStaffCalendar({
+      id: row.id,
+      guestName: row.guest_name,
+      guestEmail: row.guest_email,
+      guestPhone: row.guest_phone,
+      partySize: row.party_size,
+      residentName: row.resident_name,
+      notes: row.notes,
+      tourDate: String(row.tour_date).slice(0, 10),
+      tourTime: String(row.tour_time).slice(0, 5),
+      tourMinutes,
+      status: row.status,
+      googleEventId: row.google_event_id,
+    });
+  }
 }

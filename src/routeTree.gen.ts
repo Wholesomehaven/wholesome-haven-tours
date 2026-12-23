@@ -15,9 +15,14 @@ import { Route as BookATourRouteImport } from './routes/book-a-tour'
 import { Route as BookAdminRouteImport } from './routes/book-admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as WelcomeRouteRouteImport } from './routes/welcome/route'
 import { Route as ApiStaffLoginRouteImport } from './routes/api/staff-login'
 import { Route as ApiTourCalendarRouteImport } from './routes/api/tour-calendar'
+import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
+import { Route as WelcomeAdminRouteImport } from './routes/welcome/admin'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiIntakeGoogleCallbackRouteImport } from './routes/api/intake/google/callback'
+import { Route as ApiIntakeGoogleConnectRouteImport } from './routes/api/intake/google/connect'
 import { Route as ApiMailGoogleCallbackRouteImport } from './routes/api/mail/google/callback'
 import { Route as ApiMailGoogleConnectRouteImport } from './routes/api/mail/google/connect'
 
@@ -51,6 +56,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WelcomeRouteRoute = WelcomeRouteRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStaffLoginRoute = ApiStaffLoginRouteImport.update({
   id: '/api/staff-login',
   path: '/api/staff-login',
@@ -61,9 +71,29 @@ const ApiTourCalendarRoute = ApiTourCalendarRouteImport.update({
   path: '/api/tour-calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WelcomeIndexRoute = WelcomeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WelcomeRouteRoute,
+} as any)
+const WelcomeAdminRoute = WelcomeAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => WelcomeRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIntakeGoogleCallbackRoute = ApiIntakeGoogleCallbackRouteImport.update({
+  id: '/api/intake/google/callback',
+  path: '/api/intake/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIntakeGoogleConnectRoute = ApiIntakeGoogleConnectRouteImport.update({
+  id: '/api/intake/google/connect',
+  path: '/api/intake/google/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMailGoogleCallbackRoute = ApiMailGoogleCallbackRouteImport.update({
@@ -79,6 +109,7 @@ const ApiMailGoogleConnectRoute = ApiMailGoogleConnectRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/welcome': typeof WelcomeRouteRouteWithChildren
   '/admin': typeof AdminRoute
   '/book-a-tour': typeof BookATourRoute
   '/book-admin': typeof BookAdminRoute
@@ -86,7 +117,11 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/api/staff-login': typeof ApiStaffLoginRoute
   '/api/tour-calendar': typeof ApiTourCalendarRoute
+  '/welcome/admin': typeof WelcomeAdminRoute
+  '/welcome/': typeof WelcomeIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/intake/google/callback': typeof ApiIntakeGoogleCallbackRoute
+  '/api/intake/google/connect': typeof ApiIntakeGoogleConnectRoute
   '/api/mail/google/callback': typeof ApiMailGoogleCallbackRoute
   '/api/mail/google/connect': typeof ApiMailGoogleConnectRoute
 }
@@ -99,13 +134,18 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/api/staff-login': typeof ApiStaffLoginRoute
   '/api/tour-calendar': typeof ApiTourCalendarRoute
+  '/welcome/admin': typeof WelcomeAdminRoute
+  '/welcome': typeof WelcomeIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/intake/google/callback': typeof ApiIntakeGoogleCallbackRoute
+  '/api/intake/google/connect': typeof ApiIntakeGoogleConnectRoute
   '/api/mail/google/callback': typeof ApiMailGoogleCallbackRoute
   '/api/mail/google/connect': typeof ApiMailGoogleConnectRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/welcome': typeof WelcomeRouteRouteWithChildren
   '/admin': typeof AdminRoute
   '/book-a-tour': typeof BookATourRoute
   '/book-admin': typeof BookAdminRoute
@@ -113,7 +153,11 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/api/staff-login': typeof ApiStaffLoginRoute
   '/api/tour-calendar': typeof ApiTourCalendarRoute
+  '/welcome/admin': typeof WelcomeAdminRoute
+  '/welcome/': typeof WelcomeIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/intake/google/callback': typeof ApiIntakeGoogleCallbackRoute
+  '/api/intake/google/connect': typeof ApiIntakeGoogleConnectRoute
   '/api/mail/google/callback': typeof ApiMailGoogleCallbackRoute
   '/api/mail/google/connect': typeof ApiMailGoogleConnectRoute
 }
@@ -121,6 +165,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/welcome'
     | '/admin'
     | '/book-a-tour'
     | '/book-admin'
@@ -128,7 +173,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/staff-login'
     | '/api/tour-calendar'
+    | '/welcome/admin'
+    | '/welcome/'
     | '/api/auth/$'
+    | '/api/intake/google/callback'
+    | '/api/intake/google/connect'
     | '/api/mail/google/callback'
     | '/api/mail/google/connect'
   fileRoutesByTo: FileRoutesByTo
@@ -141,12 +190,17 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/staff-login'
     | '/api/tour-calendar'
+    | '/welcome/admin'
+    | '/welcome'
     | '/api/auth/$'
+    | '/api/intake/google/callback'
+    | '/api/intake/google/connect'
     | '/api/mail/google/callback'
     | '/api/mail/google/connect'
   id:
     | '__root__'
     | '/'
+    | '/welcome'
     | '/admin'
     | '/book-a-tour'
     | '/book-admin'
@@ -154,13 +208,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/api/staff-login'
     | '/api/tour-calendar'
+    | '/welcome/admin'
+    | '/welcome/'
     | '/api/auth/$'
+    | '/api/intake/google/callback'
+    | '/api/intake/google/connect'
     | '/api/mail/google/callback'
     | '/api/mail/google/connect'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  WelcomeRouteRoute: typeof WelcomeRouteRouteWithChildren
   AdminRoute: typeof AdminRoute
   BookATourRoute: typeof BookATourRoute
   BookAdminRoute: typeof BookAdminRoute
@@ -169,6 +228,8 @@ export interface RootRouteChildren {
   ApiStaffLoginRoute: typeof ApiStaffLoginRoute
   ApiTourCalendarRoute: typeof ApiTourCalendarRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiIntakeGoogleCallbackRoute: typeof ApiIntakeGoogleCallbackRoute
+  ApiIntakeGoogleConnectRoute: typeof ApiIntakeGoogleConnectRoute
   ApiMailGoogleCallbackRoute: typeof ApiMailGoogleCallbackRoute
   ApiMailGoogleConnectRoute: typeof ApiMailGoogleConnectRoute
 }
@@ -217,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/staff-login': {
       id: '/api/staff-login'
       path: '/api/staff-login'
@@ -231,11 +299,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTourCalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/welcome/': {
+      id: '/welcome/'
+      path: '/'
+      fullPath: '/welcome/'
+      preLoaderRoute: typeof WelcomeIndexRouteImport
+      parentRoute: typeof WelcomeRouteRoute
+    }
+    '/welcome/admin': {
+      id: '/welcome/admin'
+      path: '/admin'
+      fullPath: '/welcome/admin'
+      preLoaderRoute: typeof WelcomeAdminRouteImport
+      parentRoute: typeof WelcomeRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/intake/google/callback': {
+      id: '/api/intake/google/callback'
+      path: '/api/intake/google/callback'
+      fullPath: '/api/intake/google/callback'
+      preLoaderRoute: typeof ApiIntakeGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/intake/google/connect': {
+      id: '/api/intake/google/connect'
+      path: '/api/intake/google/connect'
+      fullPath: '/api/intake/google/connect'
+      preLoaderRoute: typeof ApiIntakeGoogleConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mail/google/callback': {
@@ -255,8 +351,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface WelcomeRouteRouteChildren {
+  WelcomeAdminRoute: typeof WelcomeAdminRoute
+  WelcomeIndexRoute: typeof WelcomeIndexRoute
+}
+
+const WelcomeRouteRouteChildren: WelcomeRouteRouteChildren = {
+  WelcomeAdminRoute: WelcomeAdminRoute,
+  WelcomeIndexRoute: WelcomeIndexRoute,
+}
+
+const WelcomeRouteRouteWithChildren = WelcomeRouteRoute._addFileChildren(
+  WelcomeRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  WelcomeRouteRoute: WelcomeRouteRouteWithChildren,
   AdminRoute: AdminRoute,
   BookATourRoute: BookATourRoute,
   BookAdminRoute: BookAdminRoute,
@@ -265,6 +376,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStaffLoginRoute: ApiStaffLoginRoute,
   ApiTourCalendarRoute: ApiTourCalendarRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiIntakeGoogleCallbackRoute: ApiIntakeGoogleCallbackRoute,
+  ApiIntakeGoogleConnectRoute: ApiIntakeGoogleConnectRoute,
   ApiMailGoogleCallbackRoute: ApiMailGoogleCallbackRoute,
   ApiMailGoogleConnectRoute: ApiMailGoogleConnectRoute,
 }

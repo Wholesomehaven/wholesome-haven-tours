@@ -128,6 +128,12 @@ export function AdminDashboard() {
           trailing={
             <div className="flex min-w-0 items-center gap-2">
               <a
+                href="/welcome/admin"
+                className="text-xs text-muted underline-offset-4 hover:text-fg hover:underline"
+              >
+                Family intakes
+              </a>
+              <a
                 href="/api/mail/google/connect"
                 className={`text-xs underline-offset-4 hover:underline ${staff.calendarReady ? "hidden text-muted hover:text-fg sm:inline" : "font-medium text-[#8a4b32]"}`}
               >
@@ -274,6 +280,15 @@ function Overview() {
 
   return (
     <div className="space-y-8">
+      <a
+        href="/welcome/admin"
+        className="block rounded-xl border border-border bg-surface p-5 hover:border-primary/40"
+      >
+        <p className="font-display text-2xl">Family intakes</p>
+        <p className="mt-1 text-sm text-muted">
+          Review questionnaires, identification cards, advance directives, and POLST copies. File them into the resident’s Drive folder.
+        </p>
+      </a>
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Today" value={data.todayCount} hint="tours on the calendar" />
         <Stat label="This week" value={data.upcomingWeek} hint="pending or confirmed" />

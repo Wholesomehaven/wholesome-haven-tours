@@ -394,36 +394,48 @@ export function WelcomePage() {
             <>
               <Review form={form} files={files} />
               <Card title="Photo of your loved one" hint="Optional">
-                <p className="text-sm leading-relaxed">Please provide a picture of your loved one so we can hang it on our resident wall.</p>
-                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-primary/40 bg-bg px-3 py-2 text-sm">
-                  <span>
-                    <span className="block font-medium text-fg">{files.residentPhoto ? "Photo added" : "Add a photo"}</span>
-                    <span className="text-xs text-muted">Camera or photo library · JPG, PNG, or HEIC</span>
-                  </span>
-                  <span className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-fg">Add</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-                    className="sr-only"
-                    onChange={(event) => {
-                      const list = event.target.files ? [...event.target.files] : [];
-                      event.target.value = "";
-                      if (list.length) void addResidentPhoto(list);
-                    }}
-                  />
-                </label>
-                {files.residentPhoto ? (
-                  <div className="flex items-start gap-3">
-                    <img
-                      src={`data:image/jpeg;base64,${files.residentPhoto.base64}`}
-                      alt="Photo of your loved one"
-                      className="h-28 w-28 rounded-lg object-cover"
-                    />
-                    <button type="button" className="text-sm underline" onClick={() => setFiles((current) => ({ ...current, residentPhoto: null }))}>
-                      Remove
-                    </button>
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <p className="text-sm leading-relaxed">Please provide a picture of your loved one so we can hang it on our resident wall.</p>
+                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-primary/40 bg-bg px-3 py-2 text-sm">
+                      <span>
+                        <span className="block font-medium text-fg">{files.residentPhoto ? "Photo added" : "Add a photo"}</span>
+                        <span className="text-xs text-muted">Camera or photo library · JPG, PNG, or HEIC</span>
+                      </span>
+                      <span className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-fg">Add</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+                        className="sr-only"
+                        onChange={(event) => {
+                          const list = event.target.files ? [...event.target.files] : [];
+                          event.target.value = "";
+                          if (list.length) void addResidentPhoto(list);
+                        }}
+                      />
+                    </label>
+                    {files.residentPhoto ? (
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={`data:image/jpeg;base64,${files.residentPhoto.base64}`}
+                          alt="Photo of your loved one"
+                          className="h-28 w-28 rounded-lg object-cover"
+                        />
+                        <button type="button" className="text-sm underline" onClick={() => setFiles((current) => ({ ...current, residentPhoto: null }))}>
+                          Remove
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
+                  <figure className="w-28 shrink-0 sm:w-32">
+                    <img
+                      src="/images/resident-wall.jpg"
+                      alt="Framed portraits of residents hanging on the hallway wall"
+                      className="aspect-[3/4] w-full rounded-lg border border-border object-cover object-right"
+                    />
+                    <figcaption className="mt-1 text-[11px] leading-snug text-muted">Example on our resident wall</figcaption>
+                  </figure>
+                </div>
               </Card>
             </>
           ) : null}

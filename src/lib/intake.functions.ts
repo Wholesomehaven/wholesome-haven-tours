@@ -225,6 +225,7 @@ function cleanFiles(raw: unknown): IntakeFiles {
     ahcd,
     polstFront: cleanUpload(source.polstFront),
     polstBack: cleanUpload(source.polstBack),
+    residentPhoto: cleanUpload(source.residentPhoto),
   };
 }
 
@@ -307,7 +308,7 @@ async function fileSubmissionToDrive(id: number): Promise<{ folderUrl: string | 
       else if (file.kind === "ahcd") {
         ahcdIndex += 1;
         label = `Advance Health Care Directive ${ahcdIndex}.${ext}`;
-      }
+      } else if (file.kind === "resident_photo") label = `Photo of Resident.${ext}`;
       await uploadDriveFile(token, folder.id, label, file.mime_type, Buffer.from(file.content_base64, "base64"));
     }
     const folderUrl = folder.webViewLink || `https://drive.google.com/drive/folders/${folder.id}`;
@@ -340,6 +341,7 @@ export const submitIntake = createServerFn({ method: "POST" })
         ahcd: z.array(z.object({ name: z.string(), mime: z.string(), base64: z.string() })).max(8),
         polstFront: uploadSchema,
         polstBack: uploadSchema,
+        residentPhoto: uploadSchema.optional(),
       }),
       companyWebsite: z.string().max(200).optional(),
     }),
@@ -393,6 +395,7 @@ export const submitIntake = createServerFn({ method: "POST" })
     if (files.idBack) rows.push({ kind: "id_back", file: files.idBack });
     if (files.polstFront) rows.push({ kind: "polst_front", file: files.polstFront });
     if (files.polstBack) rows.push({ kind: "polst_back", file: files.polstBack });
+    if (files.residentPhoto) rows.push({ kind: "resident_photo", file: files.residentPhoto });
     for (const file of files.ahcd) rows.push({ kind: "ahcd", file });
     try {
       for (const row of rows) {

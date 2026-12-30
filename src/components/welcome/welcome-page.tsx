@@ -41,7 +41,7 @@ function fileToBase64(file: Blob): Promise<string> {
   });
 }
 
-async function compressImage(file: File): Promise<Blob> {
+async function compressImage(file: Blob): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -77,6 +77,35 @@ async function readUpload(file: File): Promise<UploadPayload> {
     name: file.name.replace(/\.\w+$/, "") + ".jpg",
     mime: "image/jpeg",
     base64: await fileToBase64(blob),
+  };
+}
+
+function isHeic(file: File) {
+  const name = file.name.toLowerCase();
+  return file.type === "image/heic" || file.type === "image/heif" || name.endsWith(".heic") || name.endsWith(".heif");
+}
+
+async function readResidentPhoto(file: File): Promise<UploadPayload> {
+  if (file.size > 25_000_000) throw new Error("That photo is too large. Please choose one under 25 MB.");
+  const allowed = file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/webp" || isHeic(file);
+  if (!allowed) throw new Error("Please use a JPG, PNG, or HEIC photo.");
+  let source: Blob = file;
+  if (isHeic(file)) {
+    try {
+      const heic2any = (await import("heic2any")).default;
+      const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.82 });
+      const blob = Array.isArray(converted) ? converted[0] : converted;
+      if (!blob) throw new Error("empty");
+      source = blob;
+    } catch {
+      throw new Error("Could not read that HEIC photo. Please try a JPG or PNG.");
+    }
+  }
+  const jpeg = await compressImage(source);
+  return {
+    name: "Photo of your loved one.jpg",
+    mime: "image/jpeg",
+    base64: await fileToBase64(jpeg),
   };
 }
 
@@ -223,6 +252,18 @@ export function WelcomePage() {
     }
   }
 
+  async function addResidentPhoto(picked: File[]) {
+    const file = picked[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const upload = await readResidentPhoto(file);
+      setFiles((current) => ({ ...current, residentPhoto: upload }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add that photo.");
+    }
+  }
+
   function goNext() {
     setError(null);
     if (step === 0 && !resident.legalName.trim()) {
@@ -349,7 +390,43 @@ export function WelcomePage() {
           {stage === "form" && step === 5 ? <Joy form={form} patch={patch} /> : null}
           {stage === "form" && step === 6 ? <Belongings form={form} patch={patch} /> : null}
           {stage === "form" && step === 7 ? <Close form={form} patch={patch} /> : null}
-          {stage === "review" ? <Review form={form} files={files} /> : null}
+          {stage === "review" ? (
+            <>
+              <Review form={form} files={files} />
+              <Card title="Photo of your loved one" hint="Optional">
+                <p className="text-sm leading-relaxed">Please provide a picture of your loved one so we can hang it on our resident wall.</p>
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-primary/40 bg-bg px-3 py-2 text-sm">
+                  <span>
+                    <span className="block font-medium text-fg">{files.residentPhoto ? "Photo added" : "Add a photo"}</span>
+                    <span className="text-xs text-muted">Camera or photo library · JPG, PNG, or HEIC</span>
+                  </span>
+                  <span className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-fg">Add</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const list = event.target.files ? [...event.target.files] : [];
+                      event.target.value = "";
+                      if (list.length) void addResidentPhoto(list);
+                    }}
+                  />
+                </label>
+                {files.residentPhoto ? (
+                  <div className="flex items-start gap-3">
+                    <img
+                      src={`data:image/jpeg;base64,${files.residentPhoto.base64}`}
+                      alt="Photo of your loved one"
+                      className="h-28 w-28 rounded-lg object-cover"
+                    />
+                    <button type="button" className="text-sm underline" onClick={() => setFiles((current) => ({ ...current, residentPhoto: null }))}>
+                      Remove
+                    </button>
+                  </div>
+                ) : null}
+              </Card>
+            </>
+          ) : null}
         </div>
         {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
         <label className="sr-only">

@@ -47,6 +47,7 @@ export function IntakeAdmin() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [detail, setDetail] = useState<Detail>(null);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(null);
 
   async function refresh() {
     const [list, status] = await Promise.all([listIntakes(), getIntakeDriveStatus()]);
@@ -69,9 +70,16 @@ export function IntakeAdmin() {
   async function open(id: number) {
     setOpenId(id);
     setDetail(null);
+    setPhoto(null);
     setError(null);
     try {
-      setDetail(await getIntake({ data: { id } }));
+      const next = await getIntake({ data: { id } });
+      setDetail(next);
+      const picture = next?.files.find((file) => file.kind === "resident_photo");
+      if (picture) {
+        const file = await getIntakeFile({ data: { id: picture.id } });
+        if (file) setPhoto({ src: `data:${file.mime};base64,${file.base64}`, name: file.name });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open that intake.");
     }
@@ -177,11 +185,25 @@ export function IntakeAdmin() {
                   )}
                 </div>
               </div>
-              {detail.files.length ? (
+              {photo ? (
+                <div className="rounded-xl border border-border bg-surface p-4">
+                  <h3 className="font-medium">Photo of your loved one</h3>
+                  <img src={photo.src} alt="Photo of your loved one" className="mt-3 max-h-96 rounded-lg object-contain" />
+                  <button type="button" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm text-primary" onClick={() => {
+                    const link = document.createElement("a");
+                    link.href = photo.src;
+                    link.download = photo.name || "Photo of your loved one.jpg";
+                    link.click();
+                  }}>
+                    <Download className="size-4" />Download photo
+                  </button>
+                </div>
+              ) : null}
+              {detail.files.filter((file) => file.kind !== "resident_photo").length ? (
                 <div className="rounded-xl border border-border bg-surface p-4">
                   <h3 className="font-medium">Uploaded documents</h3>
                   <div className="mt-3 flex flex-col gap-2">
-                    {detail.files.map((file) => (
+                    {detail.files.filter((file) => file.kind !== "resident_photo").map((file) => (
                       <button key={file.id} type="button" className="flex min-h-11 items-center justify-between gap-3 text-left text-sm" onClick={() => download(file.id)}>
                         <span>{file.file_name}</span>
                         <span className="inline-flex items-center gap-1 text-primary"><Download className="size-4" />Download</span>

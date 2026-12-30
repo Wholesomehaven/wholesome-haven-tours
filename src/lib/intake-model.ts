@@ -112,6 +112,7 @@ export type IntakeFiles = {
   ahcd: UploadPayload[];
   polstFront: UploadPayload | null;
   polstBack: UploadPayload | null;
+  residentPhoto: UploadPayload | null;
 };
 
 const person = (): Person => ({
@@ -209,7 +210,7 @@ export function emptyIntake(): IntakeAnswers {
 }
 
 export function emptyFiles(): IntakeFiles {
-  return { idFront: null, idBack: null, ahcd: [], polstFront: null, polstBack: null };
+  return { idFront: null, idBack: null, ahcd: [], polstFront: null, polstBack: null, residentPhoto: null };
 }
 
 const COVERAGE: Record<string, string> = {

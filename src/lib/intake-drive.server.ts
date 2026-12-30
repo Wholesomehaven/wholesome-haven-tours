@@ -20,6 +20,7 @@ function clientSecret() {
 }
 
 const DRIVE_STATE_COOKIE = "wh_drive_oauth";
+const CANONICAL_DRIVE_REDIRECT = "https://tours.wholesomehavensd.com/api/intake/google/callback";
 
 export function intakePublicOrigin(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
@@ -44,14 +45,26 @@ export function newDriveOauthState(): string {
   return randomBytes(24).toString("base64url");
 }
 
-export function driveOauthStateCookie(state: string, secure: boolean): string {
-  return `${DRIVE_STATE_COOKIE}=${state}; HttpOnly; SameSite=Lax; Path=/api/intake/google; Max-Age=600${secure ? "; Secure" : ""}`;
+export function driveOauthStateCookie(state: string, redirectUri: string, secure: boolean): string {
+  const packed = `${state}.${Buffer.from(redirectUri, "utf8").toString("base64url")}`;
+  return `${DRIVE_STATE_COOKIE}=${packed}; HttpOnly; SameSite=Lax; Path=/api/intake/google; Max-Age=600${secure ? "; Secure" : ""}`;
 }
 
-export function readDriveOauthState(request: Request): string {
+export function readDriveOauthCookie(request: Request): { state: string; redirectUri: string } | null {
   const cookie = request.headers.get("cookie") ?? "";
   const part = cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${DRIVE_STATE_COOKIE}=`));
-  return part ? decodeURIComponent(part.slice(DRIVE_STATE_COOKIE.length + 1)) : "";
+  const raw = part ? decodeURIComponent(part.slice(DRIVE_STATE_COOKIE.length + 1)) : "";
+  const dot = raw.indexOf(".");
+  if (dot < 8) return null;
+  const state = raw.slice(0, dot);
+  let redirectUri = "";
+  try {
+    redirectUri = Buffer.from(raw.slice(dot + 1), "base64url").toString("utf8");
+  } catch {
+    return null;
+  }
+  if (!isAllowedDriveRedirect(redirectUri)) return null;
+  return { state, redirectUri };
 }
 
 export function clearDriveOauthStateCookie(secure: boolean): string {
@@ -76,7 +89,34 @@ export function intakeDriveConfigured(): boolean {
 }
 
 export function intakeDriveRedirectUri(origin: string): string {
-  return `${origin.replace(/\/+$/, "")}/api/intake/google/callback`;
+  const base = origin.replace(/\/+$/, "");
+  let host = "";
+  let protocol = "";
+  try {
+    const url = new URL(base);
+    host = url.hostname.toLowerCase();
+    protocol = url.protocol;
+  } catch {
+    return CANONICAL_DRIVE_REDIRECT;
+  }
+  const local = protocol === "http:" && (host === "localhost" || host === "127.0.0.1" || host === "[::1]");
+  const sandbox = protocol === "https:" && host.endsWith(".grok-sandbox.com");
+  if (local || sandbox) return `${base}/api/intake/google/callback`;
+  return CANONICAL_DRIVE_REDIRECT;
+}
+
+function isAllowedDriveRedirect(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.pathname !== "/api/intake/google/callback" || url.search || url.hash) return false;
+    const host = url.hostname.toLowerCase();
+    if (url.protocol === "https:" && (host === "tours.wholesomehavensd.com" || host === "welcome.wholesomehavensd.com" || host.endsWith(".up.railway.app") || host.endsWith(".grok-sandbox.com"))) {
+      return true;
+    }
+    return url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1");
+  } catch {
+    return false;
+  }
 }
 
 export function intakeDriveAuthUrl(origin: string, state: string): string {
@@ -119,10 +159,13 @@ export async function saveIntakeDriveRefreshToken(refreshToken: string, mailbox?
   `;
 }
 
-export async function exchangeIntakeDriveCode(code: string, origin: string) {
+export async function exchangeIntakeDriveCode(code: string, redirectUri: string) {
   const id = clientId();
   const secret = clientSecret();
   if (!id || !secret) throw new Error("Google Drive credentials are not set on this server.");
+  if (!isAllowedDriveRedirect(redirectUri)) {
+    throw new Error("The Google return address for this sign-in was not one we started. Tap Connect Google Drive again.");
+  }
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -130,20 +173,50 @@ export async function exchangeIntakeDriveCode(code: string, origin: string) {
       code,
       client_id: id,
       client_secret: secret,
-      redirect_uri: intakeDriveRedirectUri(origin),
+      redirect_uri: redirectUri,
       grant_type: "authorization_code",
     }),
   });
-  const json = (await response.json()) as {
-    refresh_token?: string;
-    error?: string;
-    error_description?: string;
-  };
-  if (!response.ok) throw new Error(json.error_description || json.error || "Google did not connect Drive.");
+  const raw = await response.text();
+  let json: { refresh_token?: string; access_token?: string; error?: string; error_description?: string } = {};
+  try {
+    json = JSON.parse(raw) as typeof json;
+  } catch {
+    json = {};
+  }
+  if (!response.ok) {
+    console.error("[intake-drive] Google token exchange failed", {
+      status: response.status,
+      redirectUri,
+      error: json.error ?? null,
+      error_description: json.error_description ?? null,
+      body: raw.slice(0, 500),
+    });
+    const detail = [json.error, json.error_description].filter(Boolean).join(": ") || raw.slice(0, 180) || `HTTP ${response.status}`;
+    throw new Error(
+      `Google refused the sign-in (${detail}). The approval code can only be used once, so go back and tap Connect Google Drive again. Return address: ${redirectUri}`,
+    );
+  }
   if (!json.refresh_token) {
+    console.error("[intake-drive] Google token exchange returned no refresh token", { redirectUri, keys: Object.keys(json) });
     throw new Error("Google did not return a Drive refresh token. Remove the app's Drive access in the Google account and connect again.");
   }
   await saveIntakeDriveRefreshToken(json.refresh_token);
+  if (json.access_token) await keepSharedMailboxToken(json.access_token, json.refresh_token);
+  console.info("[intake-drive] Google Drive connected", { redirectUri });
+}
+
+async function keepSharedMailboxToken(accessToken: string, refreshToken: string) {
+  try {
+    const infoRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`);
+    const info = (await infoRes.json()) as { scope?: string };
+    const scope = info.scope ?? "";
+    if (!scope.includes("gmail.send") && !scope.includes("calendar.events")) return;
+    const { saveGmailRefreshToken } = await import("./mail.server");
+    await saveGmailRefreshToken(refreshToken);
+  } catch (err) {
+    console.error("[intake-drive] shared mailbox token was not updated", err);
+  }
 }
 
 async function refreshToken(): Promise<string | null> {

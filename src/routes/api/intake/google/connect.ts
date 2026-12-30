@@ -4,6 +4,7 @@ import {
   intakeDriveAdminDenied,
   intakeDriveAuthUrl,
   intakeDriveConfigured,
+  intakeDriveRedirectUri,
   intakePublicOrigin,
   newDriveOauthState,
 } from "@/lib/intake-drive.server";
@@ -54,8 +55,9 @@ export const Route = createFileRoute("/api/intake/google/connect")({
           const origin = intakePublicOrigin(request);
           const state = newDriveOauthState();
           const secure = origin.startsWith("https://");
+          const redirectUri = intakeDriveRedirectUri(origin);
           const headers = new Headers({ Location: intakeDriveAuthUrl(origin, state) });
-          headers.append("Set-Cookie", driveOauthStateCookie(state, secure));
+          headers.append("Set-Cookie", driveOauthStateCookie(state, redirectUri, secure));
           return new Response(null, { status: 302, headers });
         } catch (err) {
           console.error("[intake-drive] connect failed", err);
